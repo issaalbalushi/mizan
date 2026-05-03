@@ -90,4 +90,44 @@ router.get("/dashboard/summary", async (_req, res): Promise<void> => {
   });
 });
 
+router.get("/dashboard/monthly-trends", async (_req, res): Promise<void> => {
+  const now = new Date();
+  const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1).toISOString().split("T")[0];
+  const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split("T")[0];
+
+  const arMonths = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+
+  const rows = await db
+    .select({
+      yearMonth: sql<string>`to_char(${transactionsTable.date}::date, 'YYYY-MM')`,
+      type: transactionsTable.type,
+      total: sql<number>`sum(${transactionsTable.amount}::numeric)`,
+    })
+    .from(transactionsTable)
+    .where(and(gte(transactionsTable.date, sixMonthsAgo), lte(transactionsTable.date, endOfMonth)))
+    .groupBy(sql`to_char(${transactionsTable.date}::date, 'YYYY-MM')`, transactionsTable.type);
+
+  const byMonth = new Map<string, { income: number; expenses: number }>();
+  for (const row of rows) {
+    const entry = byMonth.get(row.yearMonth) ?? { income: 0, expenses: 0 };
+    if (row.type === "income") entry.income = Number(row.total);
+    else if (row.type === "expense") entry.expenses = Number(row.total);
+    byMonth.set(row.yearMonth, entry);
+  }
+
+  const months = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    const data = byMonth.get(key) ?? { income: 0, expenses: 0 };
+    months.push({
+      month: d.toLocaleString("en-US", { month: "short", year: "numeric" }),
+      monthAr: `${arMonths[d.getMonth()]} ${d.getFullYear()}`,
+      ...data,
+    });
+  }
+
+  res.json(months);
+});
+
 export default router;

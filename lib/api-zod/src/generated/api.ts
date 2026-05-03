@@ -78,6 +78,20 @@ export const GetDashboardSummaryResponse = zod.object({
 });
 
 /**
+ * Returns income and expenses totals for the last 6 months
+ * @summary Monthly income vs expenses trends
+ */
+export const GetDashboardMonthlyTrendsResponseItem = zod.object({
+  month: zod.string().describe('Month label (e.g. \"Jan 2025\")'),
+  monthAr: zod.string().describe("Month label in Arabic"),
+  income: zod.number(),
+  expenses: zod.number(),
+});
+export const GetDashboardMonthlyTrendsResponse = zod.array(
+  GetDashboardMonthlyTrendsResponseItem,
+);
+
+/**
  * @summary List accounts
  */
 export const GetAccountsResponseItem = zod.object({

@@ -89,6 +89,15 @@ export interface DashboardSummary {
   spendingByCategory: CategorySpend[];
 }
 
+export interface MonthlyTrend {
+  /** Month label (e.g. "Jan 2025") */
+  month: string;
+  /** Month label in Arabic */
+  monthAr: string;
+  income: number;
+  expenses: number;
+}
+
 export type CreateAccountInputType =
   (typeof CreateAccountInputType)[keyof typeof CreateAccountInputType];
 

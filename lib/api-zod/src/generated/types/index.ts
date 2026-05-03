@@ -29,6 +29,7 @@ export * from "./halalProductType";
 export * from "./healthStatus";
 export * from "./investment";
 export * from "./investmentType";
+export * from "./monthlyTrend";
 export * from "./saveZakatRecordInput";
 export * from "./transaction";
 export * from "./transactionPage";
