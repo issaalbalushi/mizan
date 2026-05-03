@@ -1,8 +1,9 @@
 import { Router, type IRouter } from "express";
 import { db, zakatRecordsTable } from "@workspace/db";
 import { CalculateZakatBody, SaveZakatRecordBody } from "@workspace/api-zod";
-import { desc } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { getLiveGoldPrice } from "../lib/goldPrice";
+import { requireAuth } from "../middlewares/requireAuth";
 
 const router: IRouter = Router();
 const ZAKAT_RATE = 0.025;
@@ -24,7 +25,7 @@ router.get("/zakat/gold-price", async (_req, res): Promise<void> => {
   res.json(data);
 });
 
-router.post("/zakat/calculate", async (req, res): Promise<void> => {
+router.post("/zakat/calculate", requireAuth, async (req, res): Promise<void> => {
   const parsed = CalculateZakatBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -66,12 +67,16 @@ router.post("/zakat/calculate", async (req, res): Promise<void> => {
   res.json(result);
 });
 
-router.get("/zakat/records", async (_req, res): Promise<void> => {
-  const records = await db.select().from(zakatRecordsTable).orderBy(desc(zakatRecordsTable.createdAt));
+router.get("/zakat/records", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.userId;
+  const records = await db.select().from(zakatRecordsTable)
+    .where(eq(zakatRecordsTable.userId, userId))
+    .orderBy(desc(zakatRecordsTable.createdAt));
   res.json(records);
 });
 
-router.post("/zakat/records", async (req, res): Promise<void> => {
+router.post("/zakat/records", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.userId;
   const parsed = SaveZakatRecordBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -79,6 +84,7 @@ router.post("/zakat/records", async (req, res): Promise<void> => {
   }
   const data = parsed.data;
   const [record] = await db.insert(zakatRecordsTable).values({
+    userId,
     zakatYear: data.zakatYear,
     inputs: data.inputs,
     result: data.result,

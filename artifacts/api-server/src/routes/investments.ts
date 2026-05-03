@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { db, investmentsTable } from "@workspace/db";
 import {
   CreateInvestmentBody,
@@ -8,6 +8,7 @@ import {
   DeleteInvestmentParams,
   GetInvestmentParams,
 } from "@workspace/api-zod";
+import { requireAuth } from "../middlewares/requireAuth";
 
 const router: IRouter = Router();
 
@@ -29,18 +30,23 @@ function mapInvestment(inv: typeof investmentsTable.$inferSelect) {
   };
 }
 
-router.get("/investments", async (_req, res): Promise<void> => {
-  const investments = await db.select().from(investmentsTable).orderBy(investmentsTable.createdAt);
+router.get("/investments", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.userId;
+  const investments = await db.select().from(investmentsTable)
+    .where(eq(investmentsTable.userId, userId))
+    .orderBy(investmentsTable.createdAt);
   res.json(investments.map(mapInvestment));
 });
 
-router.get("/investments/:id", async (req, res): Promise<void> => {
+router.get("/investments/:id", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.userId;
   const params = GetInvestmentParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
     return;
   }
-  const [inv] = await db.select().from(investmentsTable).where(eq(investmentsTable.id, params.data.id));
+  const [inv] = await db.select().from(investmentsTable)
+    .where(and(eq(investmentsTable.id, params.data.id), eq(investmentsTable.userId, userId)));
   if (!inv) {
     res.status(404).json({ error: "Investment not found" });
     return;
@@ -48,7 +54,8 @@ router.get("/investments/:id", async (req, res): Promise<void> => {
   res.json(mapInvestment(inv));
 });
 
-router.post("/investments", async (req, res): Promise<void> => {
+router.post("/investments", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.userId;
   const parsed = CreateInvestmentBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -56,6 +63,7 @@ router.post("/investments", async (req, res): Promise<void> => {
   }
   const data = parsed.data;
   const [inv] = await db.insert(investmentsTable).values({
+    userId,
     name: data.name,
     nameAr: data.nameAr ?? "",
     type: data.type,
@@ -69,7 +77,8 @@ router.post("/investments", async (req, res): Promise<void> => {
   res.status(201).json(mapInvestment(inv));
 });
 
-router.put("/investments/:id", async (req, res): Promise<void> => {
+router.put("/investments/:id", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.userId;
   const params = UpdateInvestmentParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -91,7 +100,7 @@ router.put("/investments/:id", async (req, res): Promise<void> => {
     currency: data.currency ?? "SAR",
     institution: data.institution,
     notes: data.notes,
-  }).where(eq(investmentsTable.id, params.data.id)).returning();
+  }).where(and(eq(investmentsTable.id, params.data.id), eq(investmentsTable.userId, userId))).returning();
   if (!inv) {
     res.status(404).json({ error: "Investment not found" });
     return;
@@ -99,10 +108,17 @@ router.put("/investments/:id", async (req, res): Promise<void> => {
   res.json(mapInvestment(inv));
 });
 
-router.delete("/investments/:id", async (req, res): Promise<void> => {
+router.delete("/investments/:id", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.userId;
   const params = DeleteInvestmentParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const [inv] = await db.select().from(investmentsTable)
+    .where(and(eq(investmentsTable.id, params.data.id), eq(investmentsTable.userId, userId)));
+  if (!inv) {
+    res.status(404).json({ error: "Investment not found" });
     return;
   }
   await db.delete(investmentsTable).where(eq(investmentsTable.id, params.data.id));

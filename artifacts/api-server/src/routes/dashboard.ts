@@ -1,22 +1,25 @@
 import { Router, type IRouter } from "express";
 import { eq, and, gte, lte, desc, sql } from "drizzle-orm";
 import { db, accountsTable, transactionsTable, investmentsTable, categoriesTable } from "@workspace/db";
+import { requireAuth } from "../middlewares/requireAuth";
 
 const router: IRouter = Router();
 
-const NISAB_GOLD_SAR = 85 * 258; // 85g gold × ~258 SAR/g ≈ 21,925 SAR (gold nisab standard)
+const NISAB_GOLD_SAR = 85 * 258;
 const ZAKAT_RATE = 0.025;
 
-router.get("/dashboard/summary", async (_req, res): Promise<void> => {
+router.get("/dashboard/summary", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.userId;
   const now = new Date();
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split("T")[0];
   const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split("T")[0];
 
   const [accounts, investments, monthlyTxs, recentRows] = await Promise.all([
-    db.select().from(accountsTable),
-    db.select().from(investmentsTable),
+    db.select().from(accountsTable).where(eq(accountsTable.userId, userId)),
+    db.select().from(investmentsTable).where(eq(investmentsTable.userId, userId)),
     db.select().from(transactionsTable).where(
       and(
+        eq(transactionsTable.userId, userId),
         gte(transactionsTable.date, startOfMonth),
         lte(transactionsTable.date, endOfMonth)
       )
@@ -29,6 +32,7 @@ router.get("/dashboard/summary", async (_req, res): Promise<void> => {
       .from(transactionsTable)
       .leftJoin(accountsTable, eq(transactionsTable.accountId, accountsTable.id))
       .leftJoin(categoriesTable, eq(transactionsTable.categoryId, categoriesTable.id))
+      .where(eq(transactionsTable.userId, userId))
       .orderBy(desc(transactionsTable.date), desc(transactionsTable.createdAt))
       .limit(5),
   ]);
@@ -49,7 +53,6 @@ router.get("/dashboard/summary", async (_req, res): Promise<void> => {
   const totalWealth = netWorth + totalInvestments;
   const zakatDue = totalWealth >= NISAB_GOLD_SAR ? totalWealth * ZAKAT_RATE : 0;
 
-  // Spending by category this month
   const categories = await db.select().from(categoriesTable);
   const categoryMap = new Map(categories.map((c) => [c.id, c]));
 
@@ -90,7 +93,8 @@ router.get("/dashboard/summary", async (_req, res): Promise<void> => {
   });
 });
 
-router.get("/dashboard/monthly-trends", async (_req, res): Promise<void> => {
+router.get("/dashboard/monthly-trends", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.userId;
   const now = new Date();
   const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1).toISOString().split("T")[0];
   const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split("T")[0];
@@ -104,7 +108,11 @@ router.get("/dashboard/monthly-trends", async (_req, res): Promise<void> => {
       total: sql<number>`sum(${transactionsTable.amount}::numeric)`,
     })
     .from(transactionsTable)
-    .where(and(gte(transactionsTable.date, sixMonthsAgo), lte(transactionsTable.date, endOfMonth)))
+    .where(and(
+      eq(transactionsTable.userId, userId),
+      gte(transactionsTable.date, sixMonthsAgo),
+      lte(transactionsTable.date, endOfMonth)
+    ))
     .groupBy(sql`to_char(${transactionsTable.date}::date, 'YYYY-MM')`, transactionsTable.type);
 
   const byMonth = new Map<string, { income: number; expenses: number }>();

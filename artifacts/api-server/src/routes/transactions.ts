@@ -9,10 +9,12 @@ import {
   DeleteTransactionParams,
   GetTransactionsQueryParams,
 } from "@workspace/api-zod";
+import { requireAuth } from "../middlewares/requireAuth";
 
 const router: IRouter = Router();
 
-router.get("/transactions", async (req, res): Promise<void> => {
+router.get("/transactions", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.userId;
   const query = GetTransactionsQueryParams.safeParse(req.query);
   if (!query.success) {
     res.status(400).json({ error: query.error.message });
@@ -23,12 +25,12 @@ router.get("/transactions", async (req, res): Promise<void> => {
   const pageIndex = page ?? 0;
   const offset = pageIndex * pageSize;
 
-  const conditions = [];
+  const conditions = [eq(transactionsTable.userId, userId)];
   if (categoryId != null) conditions.push(eq(transactionsTable.categoryId, categoryId));
   if (accountId != null) conditions.push(eq(transactionsTable.accountId, accountId));
   if (type != null) conditions.push(eq(transactionsTable.type, type));
 
-  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+  const whereClause = and(...conditions);
 
   const [totalResult, rows] = await Promise.all([
     db.select({ total: count() }).from(transactionsTable).where(whereClause),
@@ -57,14 +59,24 @@ router.get("/transactions", async (req, res): Promise<void> => {
   res.json({ items, total: Number(totalResult[0].total), page: pageIndex, limit: pageSize });
 });
 
-router.post("/transactions", async (req, res): Promise<void> => {
+router.post("/transactions", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.userId;
   const parsed = CreateTransactionBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
   const data = parsed.data;
+
+  const [ownerAccount] = await db.select().from(accountsTable)
+    .where(and(eq(accountsTable.id, data.accountId), eq(accountsTable.userId, userId)));
+  if (!ownerAccount) {
+    res.status(403).json({ error: "Account not found or access denied" });
+    return;
+  }
+
   const [tx] = await db.insert(transactionsTable).values({
+    userId,
     accountId: data.accountId,
     categoryId: data.categoryId,
     type: data.type,
@@ -85,7 +97,8 @@ router.post("/transactions", async (req, res): Promise<void> => {
   });
 });
 
-router.get("/transactions/:id", async (req, res): Promise<void> => {
+router.get("/transactions/:id", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.userId;
   const params = GetTransactionParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -100,7 +113,7 @@ router.get("/transactions/:id", async (req, res): Promise<void> => {
     .from(transactionsTable)
     .leftJoin(accountsTable, eq(transactionsTable.accountId, accountsTable.id))
     .leftJoin(categoriesTable, eq(transactionsTable.categoryId, categoriesTable.id))
-    .where(eq(transactionsTable.id, params.data.id));
+    .where(and(eq(transactionsTable.id, params.data.id), eq(transactionsTable.userId, userId)));
 
   if (!row) {
     res.status(404).json({ error: "Transaction not found" });
@@ -116,7 +129,8 @@ router.get("/transactions/:id", async (req, res): Promise<void> => {
   });
 });
 
-router.put("/transactions/:id", async (req, res): Promise<void> => {
+router.put("/transactions/:id", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.userId;
   const params = UpdateTransactionParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -128,6 +142,14 @@ router.put("/transactions/:id", async (req, res): Promise<void> => {
     return;
   }
   const data = parsed.data;
+
+  const [ownerAccount] = await db.select().from(accountsTable)
+    .where(and(eq(accountsTable.id, data.accountId), eq(accountsTable.userId, userId)));
+  if (!ownerAccount) {
+    res.status(403).json({ error: "Account not found or access denied" });
+    return;
+  }
+
   const [tx] = await db.update(transactionsTable).set({
     accountId: data.accountId,
     categoryId: data.categoryId,
@@ -136,7 +158,7 @@ router.put("/transactions/:id", async (req, res): Promise<void> => {
     description: data.description,
     descriptionAr: data.descriptionAr,
     date: data.date instanceof Date ? data.date.toISOString().split("T")[0] : data.date,
-  }).where(eq(transactionsTable.id, params.data.id)).returning();
+  }).where(and(eq(transactionsTable.id, params.data.id), eq(transactionsTable.userId, userId))).returning();
 
   if (!tx) {
     res.status(404).json({ error: "Transaction not found" });
@@ -154,13 +176,15 @@ router.put("/transactions/:id", async (req, res): Promise<void> => {
   });
 });
 
-router.delete("/transactions/:id", async (req, res): Promise<void> => {
+router.delete("/transactions/:id", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.userId;
   const params = DeleteTransactionParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
     return;
   }
-  await db.delete(transactionsTable).where(eq(transactionsTable.id, params.data.id));
+  await db.delete(transactionsTable)
+    .where(and(eq(transactionsTable.id, params.data.id), eq(transactionsTable.userId, userId)));
   res.sendStatus(204);
 });
 
@@ -183,14 +207,16 @@ function parseCsvRow(line: string): string[] {
   return result;
 }
 
-router.post("/transactions/import", express.text({ type: ["text/csv", "text/plain", "application/octet-stream"] }), async (req, res): Promise<void> => {
+router.post("/transactions/import", requireAuth, express.text({ type: ["text/csv", "text/plain", "application/octet-stream"] }), async (req, res): Promise<void> => {
+  const userId = req.userId;
   const accountId = parseInt(String(req.query["accountId"] ?? ""), 10);
   if (!accountId || isNaN(accountId)) {
     res.status(400).json({ error: "accountId query parameter is required" });
     return;
   }
 
-  const [account] = await db.select().from(accountsTable).where(eq(accountsTable.id, accountId));
+  const [account] = await db.select().from(accountsTable)
+    .where(and(eq(accountsTable.id, accountId), eq(accountsTable.userId, userId)));
   if (!account) {
     res.status(404).json({ error: "Account not found" });
     return;
@@ -250,6 +276,7 @@ router.post("/transactions/import", express.text({ type: ["text/csv", "text/plai
     const category = (categoryName ? findCategory(categoryName) : null) ?? defaultCategory;
 
     imported.push({
+      userId,
       accountId,
       categoryId: category?.id ?? defaultCategory?.id ?? allCategories[0]!.id,
       type: type as "income" | "expense",

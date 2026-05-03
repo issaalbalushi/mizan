@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 import { db, accountsTable, transactionsTable } from "@workspace/db";
 import {
   CreateAccountBody,
@@ -8,11 +8,15 @@ import {
   UpdateAccountParams,
   DeleteAccountParams,
 } from "@workspace/api-zod";
+import { requireAuth } from "../middlewares/requireAuth";
 
 const router: IRouter = Router();
 
-router.get("/accounts", async (req, res): Promise<void> => {
-  const accounts = await db.select().from(accountsTable).orderBy(accountsTable.createdAt);
+router.get("/accounts", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.userId;
+  const accounts = await db.select().from(accountsTable)
+    .where(eq(accountsTable.userId, userId))
+    .orderBy(accountsTable.createdAt);
   const mapped = accounts.map((a) => ({
     ...a,
     balance: parseFloat(a.balance),
@@ -20,7 +24,8 @@ router.get("/accounts", async (req, res): Promise<void> => {
   res.json(mapped);
 });
 
-router.post("/accounts", async (req, res): Promise<void> => {
+router.post("/accounts", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.userId;
   const parsed = CreateAccountBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -28,6 +33,7 @@ router.post("/accounts", async (req, res): Promise<void> => {
   }
   const data = parsed.data;
   const [account] = await db.insert(accountsTable).values({
+    userId,
     name: data.name,
     nameAr: data.nameAr ?? "",
     type: data.type,
@@ -39,13 +45,15 @@ router.post("/accounts", async (req, res): Promise<void> => {
   res.status(201).json({ ...account, balance: parseFloat(account.balance) });
 });
 
-router.get("/accounts/:id", async (req, res): Promise<void> => {
+router.get("/accounts/:id", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.userId;
   const params = GetAccountParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
     return;
   }
-  const [account] = await db.select().from(accountsTable).where(eq(accountsTable.id, params.data.id));
+  const [account] = await db.select().from(accountsTable)
+    .where(and(eq(accountsTable.id, params.data.id), eq(accountsTable.userId, userId)));
   if (!account) {
     res.status(404).json({ error: "Account not found" });
     return;
@@ -53,7 +61,8 @@ router.get("/accounts/:id", async (req, res): Promise<void> => {
   res.json({ ...account, balance: parseFloat(account.balance) });
 });
 
-router.put("/accounts/:id", async (req, res): Promise<void> => {
+router.put("/accounts/:id", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.userId;
   const params = UpdateAccountParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -73,7 +82,7 @@ router.put("/accounts/:id", async (req, res): Promise<void> => {
     balance: String(data.balance ?? 0),
     institution: data.institution,
     notes: data.notes,
-  }).where(eq(accountsTable.id, params.data.id)).returning();
+  }).where(and(eq(accountsTable.id, params.data.id), eq(accountsTable.userId, userId))).returning();
   if (!account) {
     res.status(404).json({ error: "Account not found" });
     return;
@@ -81,10 +90,17 @@ router.put("/accounts/:id", async (req, res): Promise<void> => {
   res.json({ ...account, balance: parseFloat(account.balance) });
 });
 
-router.delete("/accounts/:id", async (req, res): Promise<void> => {
+router.delete("/accounts/:id", requireAuth, async (req, res): Promise<void> => {
+  const userId = req.userId;
   const params = DeleteAccountParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const [account] = await db.select().from(accountsTable)
+    .where(and(eq(accountsTable.id, params.data.id), eq(accountsTable.userId, userId)));
+  if (!account) {
+    res.status(404).json({ error: "Account not found" });
     return;
   }
   await db.delete(transactionsTable).where(eq(transactionsTable.accountId, params.data.id));

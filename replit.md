@@ -99,6 +99,18 @@ Defined in `artifacts/app/src/lib/currencies.ts`:
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - `pnpm --filter @workspace/api-server run dev` — run API server locally
 
+## Authentication (Clerk)
+
+- **Provider**: Replit-managed Clerk Auth (`@clerk/react` frontend, `@clerk/express` backend)
+- **Sign-in/sign-up**: Hosted at `/sign-in` and `/sign-up` with branded Mizan appearance (deep teal + gold)
+- **Protected routes**: All app routes require sign-in; unauthenticated users redirect to `/sign-in`
+- **API protection**: All `/api` routes (except `/api/health`, `/api/zakat/gold-price`) protected by `requireAuth` middleware (401 if no session)
+- **Per-user data**: `userId` column added to `accounts`, `transactions`, `investments`, `zakat_records` tables — all queries filtered by authenticated user's ID
+- **Clerk proxy**: `artifacts/api-server/src/middlewares/clerkProxyMiddleware.ts` proxies Clerk API at `/api/__clerk`
+- **Query cache invalidation**: `ClerkQueryClientCacheInvalidator` in App.tsx clears TanStack Query cache on user switch
+- **Logo**: `artifacts/app/public/logo.svg` — displayed on Clerk sign-in/sign-up pages
+- **Layout**: User profile (name + avatar) and sign-out button shown in sidebar footer
+
 ## Seed Data
 
 - **Categories**: 14 halal categories (incl. Business/Savings) seeded on first startup
@@ -110,7 +122,7 @@ Defined in `artifacts/app/src/lib/currencies.ts`:
   - Bahrain: Bahrain Islamic Bank, Al Baraka Banking Group
   - Oman: Meethaq (Bank Muscat), Bank Nizwa, Muscat Gold
   - International: iShares MSCI World Islamic ETF, SP Funds Shariah ETF, Wahed Invest, Saturna Sukuk Fund
-- **Sample Data**: 2 accounts, 5 transactions, 2 investments seeded on first startup if accounts table empty
+- **Note**: Sample account/transaction/investment data seeding removed (requires userId; each user starts with a clean slate)
 
 ## Important Notes
 
@@ -119,5 +131,7 @@ Defined in `artifacts/app/src/lib/currencies.ts`:
 - Zakat nisab uses gold standard (85g) — both API and UI
 - No riba, interest, or conventional finance terminology anywhere in the codebase
 - Gold price API may be blocked in Replit sandbox → fallback price is used; `isFallback: true` shown to user as "est." badge
+- Tailwind v4: `tailwindcss({ optimize: false })` in vite.config.ts prevents Clerk theme layer reordering in prod builds
+- `@layer theme, base, clerk, components, utilities` in index.css enables Clerk cssLayerName integration
 
 See the `pnpm-workspace` skill for workspace structure and TypeScript setup details.
