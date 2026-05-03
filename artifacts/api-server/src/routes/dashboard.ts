@@ -4,7 +4,7 @@ import { db, accountsTable, transactionsTable, investmentsTable, categoriesTable
 
 const router: IRouter = Router();
 
-const NISAB_SILVER_SAR = 1487;
+const NISAB_GOLD_SAR = 85 * 258; // 85g gold × ~258 SAR/g ≈ 21,925 SAR (gold nisab standard)
 const ZAKAT_RATE = 0.025;
 
 router.get("/dashboard/summary", async (_req, res): Promise<void> => {
@@ -47,7 +47,7 @@ router.get("/dashboard/summary", async (_req, res): Promise<void> => {
     .reduce((sum, t) => sum + parseFloat(t.amount), 0);
 
   const totalWealth = netWorth + totalInvestments;
-  const zakatDue = totalWealth >= NISAB_SILVER_SAR ? totalWealth * ZAKAT_RATE : 0;
+  const zakatDue = totalWealth >= NISAB_GOLD_SAR ? totalWealth * ZAKAT_RATE : 0;
 
   // Spending by category this month
   const categories = await db.select().from(categoriesTable);

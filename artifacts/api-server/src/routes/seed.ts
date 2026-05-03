@@ -1,4 +1,5 @@
 import { db, accountsTable, transactionsTable, investmentsTable, categoriesTable, halalProductsTable } from "@workspace/db";
+import type { InsertHalalProduct } from "@workspace/db";
 import { logger } from "../lib/logger";
 
 const CATEGORIES = [
@@ -16,7 +17,7 @@ const CATEGORIES = [
   { id: 12, name: "Other", nameAr: "أخرى", color: "#A4B0BE", icon: "more-horizontal" },
 ];
 
-const HALAL_PRODUCTS = [
+const HALAL_PRODUCTS: InsertHalalProduct[] = [
   {
     name: "Al Rajhi Bank", nameAr: "مصرف الراجحي", type: "bank",
     description: "One of the world's largest Islamic banks offering Shariah-compliant savings, current accounts, and financing products.",
@@ -109,7 +110,7 @@ export async function seedReferenceData() {
 
     const existingProducts = await db.select().from(halalProductsTable).limit(1);
     if (existingProducts.length === 0) {
-      await db.insert(halalProductsTable).values(HALAL_PRODUCTS as any[]);
+      await db.insert(halalProductsTable).values(HALAL_PRODUCTS);
       logger.info("Halal products seeded");
     }
   } catch (err) {

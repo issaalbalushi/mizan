@@ -5,11 +5,11 @@ import { desc } from "drizzle-orm";
 
 const router: IRouter = Router();
 
-// Nisab based on silver (595g × ~2.5 SAR/g ≈ 1,487 SAR) is more common for cash
-// Using gold nisab: 85g × current gold price. We fix gold at ~300 SAR/g → nisab ≈ 25,500 SAR
-// We use both methods and default to the lower one (silver), as majority of scholars use silver for cash zakat
-const NISAB_GOLD_SAR = 25500;   // 85g gold @ ~300 SAR/g
-const NISAB_SILVER_SAR = 1487;  // 595g silver @ ~2.5 SAR/g
+// Nisab: gold standard — 85g × current gold price (SAR ~258/g) ≈ SAR 21,925
+// This is the standard used by most contemporary scholars and Islamic finance institutions
+const NISAB_GOLD_GRAMS = 85;
+const GOLD_PRICE_SAR_PER_GRAM = 258;        // approximate current SAR market rate
+const NISAB_GOLD_SAR = NISAB_GOLD_GRAMS * GOLD_PRICE_SAR_PER_GRAM; // ≈ 21,925 SAR
 const ZAKAT_RATE = 0.025;
 
 router.post("/zakat/calculate", async (req, res): Promise<void> => {
@@ -32,9 +32,9 @@ router.post("/zakat/calculate", async (req, res): Promise<void> => {
   const totalZakatableAssets = gold + silver + cash + receivables + tradeGoods + investments + otherAssets;
   const netZakatableWealth = Math.max(0, totalZakatableAssets - liabilities);
 
-  // Use silver nisab (more inclusive, preferred by majority of scholars for cash/assets)
-  const nisabType = "silver" as const;
-  const nisabThreshold = NISAB_SILVER_SAR;
+  // Use gold nisab (85g × current gold price), the standard used by most Islamic finance institutions
+  const nisabType = "gold" as const;
+  const nisabThreshold = NISAB_GOLD_SAR;
   const isAboveNisab = netZakatableWealth >= nisabThreshold;
   const zakatDue = isAboveNisab ? netZakatableWealth * ZAKAT_RATE : 0;
 
