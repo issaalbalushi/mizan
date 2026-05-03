@@ -270,7 +270,7 @@ export interface HalalProduct {
   descriptionAr: string;
   country: string;
   currency?: string;
-  minimumInvestment?: number;
+  minimumInvestment?: number | null;
   expectedReturn?: string;
   shariahCertified: boolean;
   certifyingBody?: string;

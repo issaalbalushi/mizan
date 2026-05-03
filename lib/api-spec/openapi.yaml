@@ -897,6 +897,7 @@ components:
           type: string
         minimumInvestment:
           type: number
+          nullable: true
         expectedReturn:
           type: string
         shariahCertified:

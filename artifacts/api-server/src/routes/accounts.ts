@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
-import { db, accountsTable } from "@workspace/db";
+import { db, accountsTable, transactionsTable } from "@workspace/db";
 import {
   CreateAccountBody,
   UpdateAccountBody,
@@ -87,6 +87,7 @@ router.delete("/accounts/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: params.error.message });
     return;
   }
+  await db.delete(transactionsTable).where(eq(transactionsTable.accountId, params.data.id));
   await db.delete(accountsTable).where(eq(accountsTable.id, params.data.id));
   res.sendStatus(204);
 });

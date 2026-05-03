@@ -638,7 +638,7 @@ export const GetHalalProductsResponseItem = zod.object({
   descriptionAr: zod.string(),
   country: zod.string(),
   currency: zod.string().optional(),
-  minimumInvestment: zod.number().optional(),
+  minimumInvestment: zod.number().nullish(),
   expectedReturn: zod.string().optional(),
   shariahCertified: zod.boolean(),
   certifyingBody: zod.string().optional(),
