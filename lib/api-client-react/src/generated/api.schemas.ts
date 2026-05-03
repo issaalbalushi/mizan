@@ -109,6 +109,16 @@ export interface CreateAccountInput {
   notes?: string;
 }
 
+export interface TransactionPage {
+  items: Transaction[];
+  /** Total number of transactions matching the filter */
+  total: number;
+  /** Current page index (0-based) */
+  page: number;
+  /** Page size */
+  limit: number;
+}
+
 export type CreateTransactionInputType =
   (typeof CreateTransactionInputType)[keyof typeof CreateTransactionInputType];
 
@@ -300,6 +310,14 @@ export type GetTransactionsParams = {
   categoryId?: number;
   accountId?: number;
   type?: GetTransactionsType;
+  /**
+   * @minimum 0
+   */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
   limit?: number;
 };
 

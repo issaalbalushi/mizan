@@ -186,51 +186,71 @@ export const GetCategoriesResponse = zod.array(GetCategoriesResponseItem);
 /**
  * @summary List transactions
  */
-export const getTransactionsQueryLimitDefault = 50;
+export const getTransactionsQueryPageDefault = 0;
+export const getTransactionsQueryPageMin = 0;
+
+export const getTransactionsQueryLimitDefault = 20;
+export const getTransactionsQueryLimitMax = 100;
 
 export const GetTransactionsQueryParams = zod.object({
   categoryId: zod.coerce.number().optional(),
   accountId: zod.coerce.number().optional(),
   type: zod.enum(["income", "expense"]).optional(),
-  limit: zod.coerce.number().default(getTransactionsQueryLimitDefault),
+  page: zod.coerce
+    .number()
+    .min(getTransactionsQueryPageMin)
+    .default(getTransactionsQueryPageDefault),
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(getTransactionsQueryLimitMax)
+    .default(getTransactionsQueryLimitDefault),
 });
 
-export const GetTransactionsResponseItem = zod.object({
-  id: zod.number(),
-  accountId: zod.number(),
-  categoryId: zod.number(),
-  type: zod.enum(["income", "expense"]),
-  amount: zod.number(),
-  description: zod.string(),
-  descriptionAr: zod.string().optional(),
-  date: zod.coerce.date(),
-  account: zod
-    .object({
+export const GetTransactionsResponse = zod.object({
+  items: zod.array(
+    zod.object({
       id: zod.number(),
-      name: zod.string(),
-      nameAr: zod.string(),
-      type: zod.enum(["cash", "savings", "current", "investment"]),
-      currency: zod.string(),
-      balance: zod.number(),
-      institution: zod.string().optional(),
-      notes: zod.string().optional(),
+      accountId: zod.number(),
+      categoryId: zod.number(),
+      type: zod.enum(["income", "expense"]),
+      amount: zod.number(),
+      description: zod.string(),
+      descriptionAr: zod.string().optional(),
+      date: zod.coerce.date(),
+      account: zod
+        .object({
+          id: zod.number(),
+          name: zod.string(),
+          nameAr: zod.string(),
+          type: zod.enum(["cash", "savings", "current", "investment"]),
+          currency: zod.string(),
+          balance: zod.number(),
+          institution: zod.string().optional(),
+          notes: zod.string().optional(),
+          createdAt: zod.coerce.date(),
+          updatedAt: zod.coerce.date(),
+        })
+        .optional(),
+      category: zod
+        .object({
+          id: zod.number(),
+          name: zod.string(),
+          nameAr: zod.string(),
+          icon: zod.string(),
+          color: zod.string(),
+          isDefault: zod.boolean(),
+        })
+        .optional(),
       createdAt: zod.coerce.date(),
-      updatedAt: zod.coerce.date(),
-    })
-    .optional(),
-  category: zod
-    .object({
-      id: zod.number(),
-      name: zod.string(),
-      nameAr: zod.string(),
-      icon: zod.string(),
-      color: zod.string(),
-      isDefault: zod.boolean(),
-    })
-    .optional(),
-  createdAt: zod.coerce.date(),
+    }),
+  ),
+  total: zod
+    .number()
+    .describe("Total number of transactions matching the filter"),
+  page: zod.number().describe("Current page index (0-based)"),
+  limit: zod.number().describe("Page size"),
 });
-export const GetTransactionsResponse = zod.array(GetTransactionsResponseItem);
 
 /**
  * @summary Create transaction

@@ -1,5 +1,5 @@
 import express, { Router, type IRouter } from "express";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, count } from "drizzle-orm";
 import { db, transactionsTable, accountsTable, categoriesTable } from "@workspace/db";
 import {
   CreateTransactionBody,
@@ -18,34 +18,43 @@ router.get("/transactions", async (req, res): Promise<void> => {
     res.status(400).json({ error: query.error.message });
     return;
   }
-  const { categoryId, accountId, type, limit } = query.data;
+  const { categoryId, accountId, type, page, limit } = query.data;
+  const pageSize = limit ?? 20;
+  const pageIndex = page ?? 0;
+  const offset = pageIndex * pageSize;
 
   const conditions = [];
   if (categoryId != null) conditions.push(eq(transactionsTable.categoryId, categoryId));
   if (accountId != null) conditions.push(eq(transactionsTable.accountId, accountId));
   if (type != null) conditions.push(eq(transactionsTable.type, type));
 
-  const rows = await db
-    .select({
-      transaction: transactionsTable,
-      account: accountsTable,
-      category: categoriesTable,
-    })
-    .from(transactionsTable)
-    .leftJoin(accountsTable, eq(transactionsTable.accountId, accountsTable.id))
-    .leftJoin(categoriesTable, eq(transactionsTable.categoryId, categoriesTable.id))
-    .where(conditions.length > 0 ? and(...conditions) : undefined)
-    .orderBy(desc(transactionsTable.date), desc(transactionsTable.createdAt))
-    .limit(limit ?? 50);
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
-  const mapped = rows.map(({ transaction, account, category }) => ({
+  const [totalResult, rows] = await Promise.all([
+    db.select({ total: count() }).from(transactionsTable).where(whereClause),
+    db
+      .select({
+        transaction: transactionsTable,
+        account: accountsTable,
+        category: categoriesTable,
+      })
+      .from(transactionsTable)
+      .leftJoin(accountsTable, eq(transactionsTable.accountId, accountsTable.id))
+      .leftJoin(categoriesTable, eq(transactionsTable.categoryId, categoriesTable.id))
+      .where(whereClause)
+      .orderBy(desc(transactionsTable.date), desc(transactionsTable.createdAt))
+      .limit(pageSize)
+      .offset(offset),
+  ]);
+
+  const items = rows.map(({ transaction, account, category }) => ({
     ...transaction,
     amount: parseFloat(transaction.amount),
     account: account ? { ...account, balance: parseFloat(account.balance) } : null,
     category,
   }));
 
-  res.json(mapped);
+  res.json({ items, total: Number(totalResult[0].total), page: pageIndex, limit: pageSize });
 });
 
 router.post("/transactions", async (req, res): Promise<void> => {

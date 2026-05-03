@@ -32,6 +32,7 @@ import type {
   Investment,
   SaveZakatRecordInput,
   Transaction,
+  TransactionPage,
   ZakatInput,
   ZakatRecord,
   ZakatResult,
@@ -714,8 +715,8 @@ export const getGetTransactionsUrl = (params?: GetTransactionsParams) => {
 export const getTransactions = async (
   params?: GetTransactionsParams,
   options?: RequestInit,
-): Promise<Transaction[]> => {
-  return customFetch<Transaction[]>(getGetTransactionsUrl(params), {
+): Promise<TransactionPage> => {
+  return customFetch<TransactionPage>(getGetTransactionsUrl(params), {
     ...options,
     method: "GET",
   });

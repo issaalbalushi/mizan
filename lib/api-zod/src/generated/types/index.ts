@@ -31,6 +31,7 @@ export * from "./investment";
 export * from "./investmentType";
 export * from "./saveZakatRecordInput";
 export * from "./transaction";
+export * from "./transactionPage";
 export * from "./transactionType";
 export * from "./zakatInput";
 export * from "./zakatRecord";
