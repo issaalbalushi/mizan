@@ -22,6 +22,8 @@ export * from "./getHalalProductsParams";
 export * from "./getHalalProductsType";
 export * from "./getTransactionsParams";
 export * from "./getTransactionsType";
+export * from "./goldPriceResponse";
+export * from "./goldPriceResponseNisabByCurrency";
 export * from "./halalProduct";
 export * from "./halalProductType";
 export * from "./healthStatus";

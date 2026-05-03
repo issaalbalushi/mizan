@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useLanguage } from "@/lib/i18n";
+import { GCC_CURRENCIES } from "@/lib/currencies";
 import { 
   useGetAccounts, 
   getGetAccountsQueryKey,
@@ -190,6 +191,30 @@ export default function Accounts() {
                     )}
                   />
                 </div>
+                <FormField
+                  control={form.control}
+                  name="currency"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{isRtl ? "العملة" : "Currency"}</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {GCC_CURRENCIES.map(c => (
+                            <SelectItem key={c.code} value={c.code}>
+                              {c.flag} {c.code} — {isRtl ? c.nameAr : c.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
                 <FormField
                   control={form.control}
                   name="institution"

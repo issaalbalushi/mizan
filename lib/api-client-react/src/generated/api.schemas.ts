@@ -232,6 +232,24 @@ export interface ZakatResult {
   breakdown: ZakatResultBreakdown;
 }
 
+/**
+ * Nisab threshold (85g gold) in each GCC currency
+ */
+export type GoldPriceResponseNisabByCurrency = { [key: string]: number };
+
+export interface GoldPriceResponse {
+  /** Gold price in USD per troy ounce */
+  goldUsdPerOz: number;
+  /** Gold price in SAR per gram */
+  goldSarPerGram: number;
+  /** Nisab threshold (85g gold) in each GCC currency */
+  nisabByCurrency: GoldPriceResponseNisabByCurrency;
+  /** ISO timestamp of when the price was last fetched */
+  lastUpdated: string;
+  /** True if the live price fetch failed and a cached/fallback price was used */
+  isFallback: boolean;
+}
+
 export interface SaveZakatRecordInput {
   /** Islamic year (e.g. "1446") */
   zakatYear?: string;

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useLanguage } from "@/lib/i18n";
 import { 
   useGetTransactions, 
@@ -16,17 +16,17 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Trash2, ArrowUpRight, ArrowDownRight, Filter, ArrowRightLeft } from "lucide-react";
+import { Plus, Trash2, ArrowUpRight, ArrowDownRight, Filter, ArrowRightLeft, Upload, Calendar as CalendarIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { Calendar as CalendarIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const transactionSchema = z.object({
@@ -59,6 +59,42 @@ export default function Transactions() {
   const deleteTransaction = useDeleteTransaction();
 
   const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isCsvImporting, setIsCsvImporting] = useState(false);
+  const [csvAccountId, setCsvAccountId] = useState<string>("");
+  const [isCsvDialogOpen, setIsCsvDialogOpen] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleCsvImport = async (file: File) => {
+    if (!csvAccountId) {
+      toast({ title: isRtl ? "اختر حساباً أولاً" : "Please select an account first", variant: "destructive" });
+      return;
+    }
+    setIsCsvImporting(true);
+    try {
+      const text = await file.text();
+      const resp = await fetch(`/api/transactions/import?accountId=${csvAccountId}`, {
+        method: "POST",
+        headers: { "Content-Type": "text/csv" },
+        body: text,
+      });
+      const data = await resp.json() as { imported?: number; skipped?: number; error?: string };
+      if (!resp.ok) throw new Error(data.error ?? "Import failed");
+      queryClient.invalidateQueries({ queryKey: getGetTransactionsQueryKey() });
+      queryClient.invalidateQueries({ queryKey: getGetAccountsQueryKey() });
+      setIsCsvDialogOpen(false);
+      toast({
+        title: isRtl ? "تم الاستيراد" : "Import complete",
+        description: isRtl
+          ? `تم استيراد ${data.imported} معاملة${data.skipped ? `، تخطي ${data.skipped}` : ""}`
+          : `Imported ${data.imported} transaction${(data.imported ?? 0) !== 1 ? "s" : ""}${data.skipped ? `, skipped ${data.skipped}` : ""}`,
+      });
+    } catch (err) {
+      toast({ title: isRtl ? "فشل الاستيراد" : "Import failed", description: String(err), variant: "destructive" });
+    } finally {
+      setIsCsvImporting(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
 
   const form = useForm<z.infer<typeof transactionSchema>>({
     resolver: zodResolver(transactionSchema),
@@ -115,6 +151,71 @@ export default function Transactions() {
               <SelectItem value="expense">{isRtl ? "مصروفات" : "Expense"}</SelectItem>
             </SelectContent>
           </Select>
+
+          {/* Hidden file input for CSV import */}
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv,text/csv"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) handleCsvImport(file);
+            }}
+          />
+
+          {/* CSV Import Dialog */}
+          <Dialog open={isCsvDialogOpen} onOpenChange={setIsCsvDialogOpen}>
+            <DialogTrigger asChild>
+              <Button variant="outline" className="gap-2" title={isRtl ? "استيراد CSV" : "Import CSV"}>
+                <Upload className="w-4 h-4" />
+                <span className="hidden sm:inline">{isRtl ? "استيراد" : "Import"}</span>
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-md">
+              <DialogHeader>
+                <DialogTitle>{isRtl ? "استيراد كشف حساب CSV" : "Import Bank Statement (CSV)"}</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4 pt-2">
+                <div className="space-y-1.5">
+                  <Label>{isRtl ? "الحساب" : "Account"}</Label>
+                  <Select value={csvAccountId} onValueChange={setCsvAccountId}>
+                    <SelectTrigger>
+                      <SelectValue placeholder={isRtl ? "اختر حساباً" : "Select account"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(accounts ?? []).map(acc => (
+                        <SelectItem key={acc.id} value={String(acc.id)}>
+                          {isRtl ? acc.nameAr : acc.name} ({acc.currency})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="text-sm text-muted-foreground bg-muted rounded-lg p-3 space-y-1 font-mono">
+                  <p className="font-semibold not-italic text-foreground mb-2">{isRtl ? "تنسيق الملف المطلوب:" : "Required CSV format:"}</p>
+                  <p>date,description,amount,type,category</p>
+                  <p>2024-01-15,Salary,5000,income,Employment</p>
+                  <p>2024-01-16,Groceries,-200,expense,Food</p>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {isRtl
+                    ? "الأعمدة المطلوبة: date و amount. النوع يُحدَّد من إشارة المبلغ (+ دخل، - مصروف) إذا لم يُحدَّد في عمود type."
+                    : "Required columns: date, amount. Type is inferred from amount sign (+ income, - expense) if type column is absent."}
+                </p>
+                <Button
+                  className="w-full gap-2"
+                  disabled={!csvAccountId || isCsvImporting}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Upload className="w-4 h-4" />
+                  {isCsvImporting
+                    ? (isRtl ? "جاري الاستيراد..." : "Importing...")
+                    : (isRtl ? "اختر ملف CSV" : "Choose CSV File")}
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
 
           <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
             <DialogTrigger asChild>

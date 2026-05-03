@@ -2,7 +2,7 @@
 
 ## Overview
 
-Full-stack Islamic personal finance tracker for GCC Muslims. Features halal spending categories, zakat calculator, halal investment portfolio tracking, curated halal product listings, and Arabic/English bilingual RTL/LTR support. No riba/interest terminology anywhere.
+Full-stack Islamic personal finance tracker for GCC Muslims. Features halal spending categories, live gold-price zakat calculator, halal investment portfolio tracking, curated halal product directory covering all 6 GCC countries, GCC multi-currency support (SAR/AED/KWD/BHD/QAR/OMR), Arabic/English bilingual RTL/LTR support, and CSV bank statement import. No riba/interest terminology anywhere.
 
 ## Architecture
 
@@ -34,34 +34,55 @@ pnpm workspace monorepo using TypeScript.
 ## Database Schema
 
 Tables in `lib/db/src/schema/`:
-- `accounts` — halal bank/savings/investment accounts
-- `categories` — 12 halal spending categories (seeded via SQL)
+- `accounts` — halal bank/savings/investment accounts with per-account currency
+- `categories` — 14 halal spending categories (seeded via SQL)
 - `transactions` — income/expense entries linked to account + category
 - `investments` — sukuk, ETF, gold, real estate, stocks, other
 - `zakat_records` — saved zakat calculation history
-- `halal_products` — curated directory of 10 Shariah-compliant financial products
+- `halal_products` — curated directory of 25+ Shariah-compliant GCC financial products
 
 ## API Routes (`artifacts/api-server/src/routes/`)
 
 All routes prefixed with `/api`:
 - `GET /api/health`
-- `GET /api/dashboard/summary` — net worth, investments, monthly income/expenses, zakat estimate, recent transactions, spending by category
+- `GET /api/dashboard/summary`
 - `GET/POST /api/accounts`, `GET/PUT/DELETE /api/accounts/:id`
 - `GET /api/categories`
-- `GET/POST /api/transactions`, `DELETE /api/transactions/:id`
+- `GET/POST /api/transactions`, `PUT/DELETE /api/transactions/:id`
+- `POST /api/transactions/import` — CSV bank statement import (text/csv body, `?accountId=N`)
 - `GET/POST /api/investments`, `PUT/DELETE /api/investments/:id`
-- `POST /api/zakat/calculate` — stateless zakat calculation (silver nisab, 2.5% rate)
+- `GET /api/zakat/gold-price` — live gold price + nisab in all 6 GCC currencies (1-hour cache)
+- `POST /api/zakat/calculate` — stateless zakat calculation using live gold price (gold 85g standard)
 - `GET/POST /api/zakat/records`
-- `GET /api/products`
+- `GET /api/products` — filterable halal product directory
 
 ## Frontend Pages (`artifacts/app/src/pages/`)
 
-- `/` — Dashboard: net worth, investment value, monthly income/expenses, zakat estimate, recent transactions, spending by category
-- `/accounts` — CRUD for halal accounts
-- `/transactions` — Transaction history with income/expense filter; add/delete
+- `/` — Dashboard: net worth, investments, monthly spend, zakat estimate, recent transactions, spending by category
+- `/accounts` — CRUD for halal accounts with 6-currency GCC selector (SAR/AED/KWD/BHD/QAR/OMR)
+- `/transactions` — Transaction history with filter + CSV import dialog
 - `/investments` — Portfolio tracker with gain/loss % per investment
-- `/zakat` — Full zakat calculator with asset inputs, nisab check, save to history
-- `/products` — Curated halal product directory with "Visit Website" links
+- `/zakat` — Full zakat calculator: live gold price banner (updated hourly), per-currency nisab, 6-currency selector, save history
+- `/products` — Halal product directory with search, type filter (banks/sukuk/ETF/gold), country filter (all 6 GCC + International)
+
+## GCC Currency Support
+
+Defined in `artifacts/app/src/lib/currencies.ts`:
+- SAR (Saudi Arabia), AED (UAE), KWD (Kuwait), BHD (Bahrain), QAR (Qatar), OMR (Oman)
+- All use fixed USD pegs; nisab computed live per currency from gold price
+
+## Live Gold Price (Nisab)
+
+- `artifacts/api-server/src/lib/goldPrice.ts` — fetches from `api.metals.live` (free, no auth), falls back to `goldprice.org`, caches 1 hour
+- 85g gold standard (AAOIFI / most major Islamic finance institutions)
+- Fallback price used if all APIs unavailable (isFallback flag returned to client)
+
+## CSV Import
+
+- Endpoint: `POST /api/transactions/import?accountId=N` with `Content-Type: text/csv`
+- Required columns: `date`, `amount` — optional: `description`, `type`, `category`
+- Type inferred from amount sign if not present (positive = income, negative = expense)
+- Category matched by name (case-insensitive) against existing categories; defaults to "Other"
 
 ## Design
 
@@ -80,15 +101,23 @@ All routes prefixed with `/api`:
 
 ## Seed Data
 
-- **Categories**: 12 halal categories seeded via SQL (Necessities, Food & Dining, Education, Healthcare, Transport, Sadaqah, Zakat, Family, Personal Development, Entertainment (Halal), Income, Other)
-- **Halal Products**: 10 products seeded via SQL (Al Rajhi, ADIB, KFH, Saudi Sukuk, iShares Islamic ETF, SP Funds Shariah ETF, Physical Gold SABB, Emaar Sukuk, Wahed Invest, Alinma)
-- **Sample Data**: Seeded on first API server startup if accounts table is empty — 2 accounts, 5 transactions, 2 investments (`artifacts/api-server/src/routes/seed.ts`)
+- **Categories**: 14 halal categories (incl. Business/Savings) seeded on first startup
+- **Halal Products**: 25 products across all 6 GCC countries — banks, sukuk, ETFs, gold — seeded on first startup via `artifacts/api-server/src/routes/seed.ts`
+  - Saudi Arabia: Al Rajhi, Alinma, Bank Al Jazira, Saudi Sukuk, Physical Gold (SABB), Franklin Templeton GCC Sukuk ETF
+  - UAE: ADIB, Dubai Islamic Bank, Emaar Sukuk, UAE Government Sukuk, DFSA Gold
+  - Kuwait: Kuwait Finance House, Boubyan Bank, Kuwait Government Sukuk
+  - Qatar: Qatar Islamic Bank, Masraf Al Rayan
+  - Bahrain: Bahrain Islamic Bank, Al Baraka Banking Group
+  - Oman: Meethaq (Bank Muscat), Bank Nizwa, Muscat Gold
+  - International: iShares MSCI World Islamic ETF, SP Funds Shariah ETF, Wahed Invest, Saturna Sukuk Fund
+- **Sample Data**: 2 accounts, 5 transactions, 2 investments seeded on first startup if accounts table empty
 
 ## Important Notes
 
 - Vite dev server proxies `/api` → `http://localhost:8080` (configured in `artifacts/app/vite.config.ts`)
 - Numeric fields from Drizzle are returned as strings → always `parseFloat()` before sending to client
-- Zakat nisab uses silver standard (SAR 1,487 for 595g) as majority scholarly position
+- Zakat nisab uses gold standard (85g) — both API and UI
 - No riba, interest, or conventional finance terminology anywhere in the codebase
+- Gold price API may be blocked in Replit sandbox → fallback price is used; `isFallback: true` shown to user as "est." badge
 
 See the `pnpm-workspace` skill for workspace structure and TypeScript setup details.

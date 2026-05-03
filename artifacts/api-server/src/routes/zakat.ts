@@ -2,15 +2,27 @@ import { Router, type IRouter } from "express";
 import { db, zakatRecordsTable } from "@workspace/db";
 import { CalculateZakatBody, SaveZakatRecordBody } from "@workspace/api-zod";
 import { desc } from "drizzle-orm";
+import { getLiveGoldPrice } from "../lib/goldPrice";
 
 const router: IRouter = Router();
-
-// Nisab: gold standard — 85g × current gold price (SAR ~258/g) ≈ SAR 21,925
-// This is the standard used by most contemporary scholars and Islamic finance institutions
-const NISAB_GOLD_GRAMS = 85;
-const GOLD_PRICE_SAR_PER_GRAM = 258;        // approximate current SAR market rate
-const NISAB_GOLD_SAR = NISAB_GOLD_GRAMS * GOLD_PRICE_SAR_PER_GRAM; // ≈ 21,925 SAR
 const ZAKAT_RATE = 0.025;
+
+const GCC_USD_PEGS: Record<string, number> = {
+  SAR: 3.75, AED: 3.6725, KWD: 0.3067, BHD: 0.376, QAR: 3.64, OMR: 0.3845,
+};
+
+async function getNisabInCurrency(currency: string): Promise<number> {
+  const priceData = await getLiveGoldPrice();
+  const sarNisab = priceData.nisabByCurrency["SAR"] ?? 21925;
+  if (currency === "SAR") return sarNisab;
+  const usdNisab = sarNisab / GCC_USD_PEGS.SAR;
+  return Math.round(usdNisab * (GCC_USD_PEGS[currency] ?? GCC_USD_PEGS.SAR));
+}
+
+router.get("/zakat/gold-price", async (_req, res): Promise<void> => {
+  const data = await getLiveGoldPrice();
+  res.json(data);
+});
 
 router.post("/zakat/calculate", async (req, res): Promise<void> => {
   const parsed = CalculateZakatBody.safeParse(req.body);
@@ -19,6 +31,7 @@ router.post("/zakat/calculate", async (req, res): Promise<void> => {
     return;
   }
   const input = parsed.data;
+  const currency = input.currency ?? "SAR";
 
   const gold = input.gold ?? 0;
   const silver = input.silver ?? 0;
@@ -32,9 +45,8 @@ router.post("/zakat/calculate", async (req, res): Promise<void> => {
   const totalZakatableAssets = gold + silver + cash + receivables + tradeGoods + investments + otherAssets;
   const netZakatableWealth = Math.max(0, totalZakatableAssets - liabilities);
 
-  // Use gold nisab (85g × current gold price), the standard used by most Islamic finance institutions
+  const nisabThreshold = await getNisabInCurrency(currency);
   const nisabType = "gold" as const;
-  const nisabThreshold = NISAB_GOLD_SAR;
   const isAboveNisab = netZakatableWealth >= nisabThreshold;
   const zakatDue = isAboveNisab ? netZakatableWealth * ZAKAT_RATE : 0;
 
@@ -47,16 +59,8 @@ router.post("/zakat/calculate", async (req, res): Promise<void> => {
     isAboveNisab,
     zakatDue,
     zakatRate: ZAKAT_RATE,
-    currency: input.currency ?? "SAR",
-    breakdown: {
-      gold,
-      silver,
-      cash,
-      receivables,
-      tradeGoods,
-      investments,
-      otherAssets,
-    },
+    currency,
+    breakdown: { gold, silver, cash, receivables, tradeGoods, investments, otherAssets },
   };
 
   res.json(result);

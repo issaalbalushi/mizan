@@ -459,6 +459,26 @@ export const DeleteInvestmentParams = zod.object({
 });
 
 /**
+ * Returns current gold price per gram/oz and nisab values in all 6 GCC currencies. Cached for 1 hour.
+ * @summary Live gold price and nisab thresholds
+ */
+export const GetGoldPriceResponse = zod.object({
+  goldUsdPerOz: zod.number().describe("Gold price in USD per troy ounce"),
+  goldSarPerGram: zod.number().describe("Gold price in SAR per gram"),
+  nisabByCurrency: zod
+    .record(zod.string(), zod.number())
+    .describe("Nisab threshold (85g gold) in each GCC currency"),
+  lastUpdated: zod
+    .string()
+    .describe("ISO timestamp of when the price was last fetched"),
+  isFallback: zod
+    .boolean()
+    .describe(
+      "True if the live price fetch failed and a cached\/fallback price was used",
+    ),
+});
+
+/**
  * Computes nisab threshold and zakat due (2.5%) from provided asset values
  * @summary Calculate zakat
  */

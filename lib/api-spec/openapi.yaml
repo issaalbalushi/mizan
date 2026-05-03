@@ -367,6 +367,20 @@ paths:
         "204":
           description: Deleted
 
+  /zakat/gold-price:
+    get:
+      operationId: getGoldPrice
+      tags: [zakat]
+      summary: Live gold price and nisab thresholds
+      description: Returns current gold price per gram/oz and nisab values in all 6 GCC currencies. Cached for 1 hour.
+      responses:
+        "200":
+          description: Gold price data and nisab thresholds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoldPriceResponse"
+
   /zakat/calculate:
     post:
       operationId: calculateZakat
@@ -836,6 +850,33 @@ components:
         - zakatRate
         - currency
         - breakdown
+
+    GoldPriceResponse:
+      type: object
+      properties:
+        goldUsdPerOz:
+          type: number
+          description: Gold price in USD per troy ounce
+        goldSarPerGram:
+          type: number
+          description: Gold price in SAR per gram
+        nisabByCurrency:
+          type: object
+          description: Nisab threshold (85g gold) in each GCC currency
+          additionalProperties:
+            type: number
+        lastUpdated:
+          type: string
+          description: ISO timestamp of when the price was last fetched
+        isFallback:
+          type: boolean
+          description: True if the live price fetch failed and a cached/fallback price was used
+      required:
+        - goldUsdPerOz
+        - goldSarPerGram
+        - nisabByCurrency
+        - lastUpdated
+        - isFallback
 
     SaveZakatRecordInput:
       type: object

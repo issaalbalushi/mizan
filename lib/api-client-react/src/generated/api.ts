@@ -26,6 +26,7 @@ import type {
   ErrorResponse,
   GetHalalProductsParams,
   GetTransactionsParams,
+  GoldPriceResponse,
   HalalProduct,
   HealthStatus,
   Investment,
@@ -1547,6 +1548,82 @@ export const useDeleteInvestment = <
 > => {
   return useMutation(getDeleteInvestmentMutationOptions(options));
 };
+
+/**
+ * Returns current gold price per gram/oz and nisab values in all 6 GCC currencies. Cached for 1 hour.
+ * @summary Live gold price and nisab thresholds
+ */
+export const getGetGoldPriceUrl = () => {
+  return `/api/zakat/gold-price`;
+};
+
+export const getGoldPrice = async (
+  options?: RequestInit,
+): Promise<GoldPriceResponse> => {
+  return customFetch<GoldPriceResponse>(getGetGoldPriceUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetGoldPriceQueryKey = () => {
+  return [`/api/zakat/gold-price`] as const;
+};
+
+export const getGetGoldPriceQueryOptions = <
+  TData = Awaited<ReturnType<typeof getGoldPrice>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getGoldPrice>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetGoldPriceQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getGoldPrice>>> = ({
+    signal,
+  }) => getGoldPrice({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getGoldPrice>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetGoldPriceQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getGoldPrice>>
+>;
+export type GetGoldPriceQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Live gold price and nisab thresholds
+ */
+
+export function useGetGoldPrice<
+  TData = Awaited<ReturnType<typeof getGoldPrice>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getGoldPrice>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetGoldPriceQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
 
 /**
  * Computes nisab threshold and zakat due (2.5%) from provided asset values
