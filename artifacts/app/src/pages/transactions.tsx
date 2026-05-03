@@ -22,7 +22,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Trash2, ArrowUpRight, ArrowDownRight, Filter } from "lucide-react";
+import { Plus, Trash2, ArrowUpRight, ArrowDownRight, Filter, ArrowRightLeft } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
@@ -357,4 +357,3 @@ export default function Transactions() {
   );
 }
 
-import { ArrowRightLeft } from "lucide-react";

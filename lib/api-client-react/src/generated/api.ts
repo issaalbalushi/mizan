@@ -1291,6 +1291,93 @@ export const useCreateInvestment = <
 };
 
 /**
+ * @summary Get investment by ID
+ */
+export const getGetInvestmentUrl = (id: number) => {
+  return `/api/investments/${id}`;
+};
+
+export const getInvestment = async (
+  id: number,
+  options?: RequestInit,
+): Promise<Investment> => {
+  return customFetch<Investment>(getGetInvestmentUrl(id), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetInvestmentQueryKey = (id: number) => {
+  return [`/api/investments/${id}`] as const;
+};
+
+export const getGetInvestmentQueryOptions = <
+  TData = Awaited<ReturnType<typeof getInvestment>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getInvestment>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetInvestmentQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getInvestment>>> = ({
+    signal,
+  }) => getInvestment(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: !!id,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getInvestment>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetInvestmentQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getInvestment>>
+>;
+export type GetInvestmentQueryError = ErrorType<void>;
+
+/**
+ * @summary Get investment by ID
+ */
+
+export function useGetInvestment<
+  TData = Awaited<ReturnType<typeof getInvestment>>,
+  TError = ErrorType<void>,
+>(
+  id: number,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getInvestment>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetInvestmentQueryOptions(id, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
  * @summary Update investment holding
  */
 export const getUpdateInvestmentUrl = (id: number) => {

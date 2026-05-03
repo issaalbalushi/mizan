@@ -6,6 +6,7 @@ import {
   UpdateInvestmentBody,
   UpdateInvestmentParams,
   DeleteInvestmentParams,
+  GetInvestmentParams,
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
@@ -31,6 +32,20 @@ function mapInvestment(inv: typeof investmentsTable.$inferSelect) {
 router.get("/investments", async (_req, res): Promise<void> => {
   const investments = await db.select().from(investmentsTable).orderBy(investmentsTable.createdAt);
   res.json(investments.map(mapInvestment));
+});
+
+router.get("/investments/:id", async (req, res): Promise<void> => {
+  const params = GetInvestmentParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const [inv] = await db.select().from(investmentsTable).where(eq(investmentsTable.id, params.data.id));
+  if (!inv) {
+    res.status(404).json({ error: "Investment not found" });
+    return;
+  }
+  res.json(mapInvestment(inv));
 });
 
 router.post("/investments", async (req, res): Promise<void> => {

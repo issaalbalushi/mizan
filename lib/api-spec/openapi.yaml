@@ -311,6 +311,25 @@ paths:
                 $ref: "#/components/schemas/Investment"
 
   /investments/{id}:
+    get:
+      operationId: getInvestment
+      tags: [investments]
+      summary: Get investment by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Investment holding
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Investment"
+        "404":
+          description: Not found
     put:
       operationId: updateInvestment
       tags: [investments]

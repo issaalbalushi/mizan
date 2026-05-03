@@ -73,13 +73,13 @@ export default function Dashboard() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">{isRtl ? "الدخل الشهري" : "Monthly Income"}</CardTitle>
-            <div className="w-8 h-8 rounded-full bg-chart-3/20 text-chart-3 flex items-center justify-center">
-              <TrendingUp className="h-4 w-4" />
+            <CardTitle className="text-sm font-medium text-muted-foreground">{isRtl ? "الإنفاق الشهري" : "Monthly Spend"}</CardTitle>
+            <div className="w-8 h-8 rounded-full bg-destructive/10 text-destructive flex items-center justify-center">
+              <TrendingDown className="h-4 w-4" />
             </div>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(summary.monthlyIncome)}</div>
+            <div className="text-2xl font-bold">{formatCurrency(summary.monthlyExpenses)}</div>
           </CardContent>
         </Card>
 

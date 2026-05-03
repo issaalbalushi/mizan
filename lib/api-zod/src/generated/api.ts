@@ -388,6 +388,31 @@ export const CreateInvestmentBody = zod.object({
 });
 
 /**
+ * @summary Get investment by ID
+ */
+export const GetInvestmentParams = zod.object({
+  id: zod.coerce.number(),
+});
+
+export const GetInvestmentResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  nameAr: zod.string(),
+  type: zod.enum(["sukuk", "etf", "gold", "real_estate", "stocks", "other"]),
+  quantity: zod.number(),
+  purchasePrice: zod.number(),
+  currentPrice: zod.number(),
+  currency: zod.string(),
+  institution: zod.string().optional(),
+  notes: zod.string().optional(),
+  gainLoss: zod.number(),
+  gainLossPercent: zod.number(),
+  totalValue: zod.number(),
+  createdAt: zod.coerce.date(),
+  updatedAt: zod.coerce.date(),
+});
+
+/**
  * @summary Update investment holding
  */
 export const UpdateInvestmentParams = zod.object({
