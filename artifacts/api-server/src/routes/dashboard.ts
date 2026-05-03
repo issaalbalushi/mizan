@@ -1,0 +1,93 @@
+import { Router, type IRouter } from "express";
+import { eq, and, gte, lte, desc, sql } from "drizzle-orm";
+import { db, accountsTable, transactionsTable, investmentsTable, categoriesTable } from "@workspace/db";
+
+const router: IRouter = Router();
+
+const NISAB_SILVER_SAR = 1487;
+const ZAKAT_RATE = 0.025;
+
+router.get("/dashboard/summary", async (_req, res): Promise<void> => {
+  const now = new Date();
+  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split("T")[0];
+  const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split("T")[0];
+
+  const [accounts, investments, monthlyTxs, recentRows] = await Promise.all([
+    db.select().from(accountsTable),
+    db.select().from(investmentsTable),
+    db.select().from(transactionsTable).where(
+      and(
+        gte(transactionsTable.date, startOfMonth),
+        lte(transactionsTable.date, endOfMonth)
+      )
+    ),
+    db.select({
+      transaction: transactionsTable,
+      account: accountsTable,
+      category: categoriesTable,
+    })
+      .from(transactionsTable)
+      .leftJoin(accountsTable, eq(transactionsTable.accountId, accountsTable.id))
+      .leftJoin(categoriesTable, eq(transactionsTable.categoryId, categoriesTable.id))
+      .orderBy(desc(transactionsTable.date), desc(transactionsTable.createdAt))
+      .limit(5),
+  ]);
+
+  const netWorth = accounts.reduce((sum, a) => sum + parseFloat(a.balance), 0);
+  const totalInvestments = investments.reduce((sum, i) => {
+    return sum + parseFloat(i.quantity) * parseFloat(i.currentPrice);
+  }, 0);
+
+  const monthlyIncome = monthlyTxs
+    .filter((t) => t.type === "income")
+    .reduce((sum, t) => sum + parseFloat(t.amount), 0);
+
+  const monthlyExpenses = monthlyTxs
+    .filter((t) => t.type === "expense")
+    .reduce((sum, t) => sum + parseFloat(t.amount), 0);
+
+  const totalWealth = netWorth + totalInvestments;
+  const zakatDue = totalWealth >= NISAB_SILVER_SAR ? totalWealth * ZAKAT_RATE : 0;
+
+  // Spending by category this month
+  const categories = await db.select().from(categoriesTable);
+  const categoryMap = new Map(categories.map((c) => [c.id, c]));
+
+  const spendingMap = new Map<number, number>();
+  for (const tx of monthlyTxs) {
+    if (tx.type === "expense") {
+      const existing = spendingMap.get(tx.categoryId) ?? 0;
+      spendingMap.set(tx.categoryId, existing + parseFloat(tx.amount));
+    }
+  }
+
+  const spendingByCategory = Array.from(spendingMap.entries()).map(([catId, amount]) => {
+    const cat = categoryMap.get(catId);
+    return {
+      categoryId: catId,
+      categoryName: cat?.name ?? "Other",
+      categoryNameAr: cat?.nameAr ?? "",
+      amount,
+      color: cat?.color ?? "#6B7280",
+    };
+  });
+
+  const recentTransactions = recentRows.map(({ transaction, account, category }) => ({
+    ...transaction,
+    amount: parseFloat(transaction.amount),
+    account: account ? { ...account, balance: parseFloat(account.balance) } : null,
+    category,
+  }));
+
+  res.json({
+    netWorth,
+    totalInvestments,
+    monthlyIncome,
+    monthlyExpenses,
+    zakatDue,
+    recentTransactions,
+    spendingByCategory,
+  });
+});
+
+export default router;

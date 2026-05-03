@@ -3,13 +3,28 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Mizan — Islamic Personal Finance API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: accounts
+    description: Financial accounts
+  - name: categories
+    description: Spending categories
+  - name: transactions
+    description: Financial transactions
+  - name: investments
+    description: Halal investment holdings
+  - name: zakat
+    description: Zakat calculation
+  - name: products
+    description: Curated halal financial products
+  - name: dashboard
+    description: Dashboard summary
+
 paths:
   /healthz:
     get:
@@ -24,6 +39,389 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Dashboard summary
+      description: Returns net worth, monthly spend, zakat due, and recent transactions
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /accounts:
+    get:
+      operationId: getAccounts
+      tags: [accounts]
+      summary: List accounts
+      responses:
+        "200":
+          description: List of accounts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Account"
+    post:
+      operationId: createAccount
+      tags: [accounts]
+      summary: Create account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAccountInput"
+      responses:
+        "201":
+          description: Created account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+
+  /accounts/{id}:
+    get:
+      operationId: getAccount
+      tags: [accounts]
+      summary: Get account by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      operationId: updateAccount
+      tags: [accounts]
+      summary: Update account
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAccountInput"
+      responses:
+        "200":
+          description: Updated account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+    delete:
+      operationId: deleteAccount
+      tags: [accounts]
+      summary: Delete account
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /categories:
+    get:
+      operationId: getCategories
+      tags: [categories]
+      summary: List categories
+      responses:
+        "200":
+          description: List of halal spending categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+
+  /transactions:
+    get:
+      operationId: getTransactions
+      tags: [transactions]
+      summary: List transactions
+      parameters:
+        - name: categoryId
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: accountId
+          in: query
+          required: false
+          schema:
+            type: integer
+        - name: type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [income, expense]
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+      responses:
+        "200":
+          description: List of transactions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Transaction"
+    post:
+      operationId: createTransaction
+      tags: [transactions]
+      summary: Create transaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTransactionInput"
+      responses:
+        "201":
+          description: Created transaction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+
+  /transactions/{id}:
+    get:
+      operationId: getTransaction
+      tags: [transactions]
+      summary: Get transaction by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Transaction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    put:
+      operationId: updateTransaction
+      tags: [transactions]
+      summary: Update transaction
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTransactionInput"
+      responses:
+        "200":
+          description: Updated transaction
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Transaction"
+    delete:
+      operationId: deleteTransaction
+      tags: [transactions]
+      summary: Delete transaction
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /investments:
+    get:
+      operationId: getInvestments
+      tags: [investments]
+      summary: List investments
+      responses:
+        "200":
+          description: List of halal investment holdings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Investment"
+    post:
+      operationId: createInvestment
+      tags: [investments]
+      summary: Create investment holding
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvestmentInput"
+      responses:
+        "201":
+          description: Created investment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Investment"
+
+  /investments/{id}:
+    put:
+      operationId: updateInvestment
+      tags: [investments]
+      summary: Update investment holding
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvestmentInput"
+      responses:
+        "200":
+          description: Updated investment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Investment"
+    delete:
+      operationId: deleteInvestment
+      tags: [investments]
+      summary: Delete investment holding
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /zakat/calculate:
+    post:
+      operationId: calculateZakat
+      tags: [zakat]
+      summary: Calculate zakat
+      description: Computes nisab threshold and zakat due (2.5%) from provided asset values
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ZakatInput"
+      responses:
+        "200":
+          description: Zakat calculation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZakatResult"
+
+  /zakat/records:
+    get:
+      operationId: getZakatRecords
+      tags: [zakat]
+      summary: List saved zakat calculations
+      responses:
+        "200":
+          description: List of zakat records
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ZakatRecord"
+    post:
+      operationId: saveZakatRecord
+      tags: [zakat]
+      summary: Save a zakat calculation record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveZakatRecordInput"
+      responses:
+        "201":
+          description: Saved zakat record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ZakatRecord"
+
+  /products:
+    get:
+      operationId: getHalalProducts
+      tags: [products]
+      summary: List curated halal financial products
+      parameters:
+        - name: type
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [bank, sukuk, etf, gold, real_estate, other]
+      responses:
+        "200":
+          description: List of halal financial products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HalalProduct"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +432,469 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    DashboardSummary:
+      type: object
+      properties:
+        netWorth:
+          type: number
+          description: Total balance across all accounts
+        totalInvestments:
+          type: number
+          description: Total value of investment holdings
+        monthlyIncome:
+          type: number
+          description: Total income this calendar month
+        monthlyExpenses:
+          type: number
+          description: Total expenses this calendar month
+        zakatDue:
+          type: number
+          description: Estimated zakat due based on current balances (2.5% if above nisab)
+        recentTransactions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Transaction"
+        spendingByCategory:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategorySpend"
+      required:
+        - netWorth
+        - totalInvestments
+        - monthlyIncome
+        - monthlyExpenses
+        - zakatDue
+        - recentTransactions
+        - spendingByCategory
+
+    CategorySpend:
+      type: object
+      properties:
+        categoryId:
+          type: integer
+        categoryName:
+          type: string
+        categoryNameAr:
+          type: string
+        amount:
+          type: number
+        color:
+          type: string
+      required:
+        - categoryId
+        - categoryName
+        - categoryNameAr
+        - amount
+        - color
+
+    Account:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        nameAr:
+          type: string
+        type:
+          type: string
+          enum: [cash, savings, current, investment]
+        currency:
+          type: string
+        balance:
+          type: number
+        institution:
+          type: string
+        notes:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - nameAr
+        - type
+        - currency
+        - balance
+        - createdAt
+        - updatedAt
+
+    CreateAccountInput:
+      type: object
+      properties:
+        name:
+          type: string
+        nameAr:
+          type: string
+        type:
+          type: string
+          enum: [cash, savings, current, investment]
+        currency:
+          type: string
+          default: SAR
+        balance:
+          type: number
+          default: 0
+        institution:
+          type: string
+        notes:
+          type: string
+      required:
+        - name
+        - nameAr
+        - type
+
+    Category:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        nameAr:
+          type: string
+        icon:
+          type: string
+        color:
+          type: string
+        isDefault:
+          type: boolean
+      required:
+        - id
+        - name
+        - nameAr
+        - icon
+        - color
+        - isDefault
+
+    Transaction:
+      type: object
+      properties:
+        id:
+          type: integer
+        accountId:
+          type: integer
+        categoryId:
+          type: integer
+        type:
+          type: string
+          enum: [income, expense]
+        amount:
+          type: number
+        description:
+          type: string
+        descriptionAr:
+          type: string
+        date:
+          type: string
+          format: date
+        account:
+          $ref: "#/components/schemas/Account"
+        category:
+          $ref: "#/components/schemas/Category"
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - accountId
+        - categoryId
+        - type
+        - amount
+        - description
+        - date
+        - createdAt
+
+    CreateTransactionInput:
+      type: object
+      properties:
+        accountId:
+          type: integer
+        categoryId:
+          type: integer
+        type:
+          type: string
+          enum: [income, expense]
+        amount:
+          type: number
+        description:
+          type: string
+        descriptionAr:
+          type: string
+        date:
+          type: string
+          format: date
+      required:
+        - accountId
+        - categoryId
+        - type
+        - amount
+        - description
+        - date
+
+    Investment:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        nameAr:
+          type: string
+        type:
+          type: string
+          enum: [sukuk, etf, gold, real_estate, stocks, other]
+        quantity:
+          type: number
+        purchasePrice:
+          type: number
+        currentPrice:
+          type: number
+        currency:
+          type: string
+        institution:
+          type: string
+        notes:
+          type: string
+        gainLoss:
+          type: number
+        gainLossPercent:
+          type: number
+        totalValue:
+          type: number
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - name
+        - nameAr
+        - type
+        - quantity
+        - purchasePrice
+        - currentPrice
+        - currency
+        - gainLoss
+        - gainLossPercent
+        - totalValue
+        - createdAt
+        - updatedAt
+
+    CreateInvestmentInput:
+      type: object
+      properties:
+        name:
+          type: string
+        nameAr:
+          type: string
+        type:
+          type: string
+          enum: [sukuk, etf, gold, real_estate, stocks, other]
+        quantity:
+          type: number
+        purchasePrice:
+          type: number
+        currentPrice:
+          type: number
+        currency:
+          type: string
+          default: SAR
+        institution:
+          type: string
+        notes:
+          type: string
+      required:
+        - name
+        - nameAr
+        - type
+        - quantity
+        - purchasePrice
+        - currentPrice
+
+    ZakatInput:
+      type: object
+      properties:
+        gold:
+          type: number
+          description: Value of gold held (in currency)
+        silver:
+          type: number
+          description: Value of silver held (in currency)
+        cash:
+          type: number
+          description: Cash and bank balances
+        receivables:
+          type: number
+          description: Money owed to you
+        tradeGoods:
+          type: number
+          description: Value of business/trade stock
+        investments:
+          type: number
+          description: Value of halal investments (zakatable portion)
+        otherAssets:
+          type: number
+          description: Other zakatable assets
+        liabilities:
+          type: number
+          description: Deductible debts/liabilities
+        currency:
+          type: string
+          default: SAR
+      required:
+        - cash
+
+    ZakatResult:
+      type: object
+      properties:
+        totalZakatableAssets:
+          type: number
+        totalLiabilities:
+          type: number
+        netZakatableWealth:
+          type: number
+        nisabThreshold:
+          type: number
+        nisabType:
+          type: string
+          enum: [gold, silver]
+        isAboveNisab:
+          type: boolean
+        zakatDue:
+          type: number
+        zakatRate:
+          type: number
+        currency:
+          type: string
+        breakdown:
+          type: object
+          properties:
+            gold:
+              type: number
+            silver:
+              type: number
+            cash:
+              type: number
+            receivables:
+              type: number
+            tradeGoods:
+              type: number
+            investments:
+              type: number
+            otherAssets:
+              type: number
+          required:
+            - gold
+            - silver
+            - cash
+            - receivables
+            - tradeGoods
+            - investments
+            - otherAssets
+      required:
+        - totalZakatableAssets
+        - totalLiabilities
+        - netZakatableWealth
+        - nisabThreshold
+        - nisabType
+        - isAboveNisab
+        - zakatDue
+        - zakatRate
+        - currency
+        - breakdown
+
+    SaveZakatRecordInput:
+      type: object
+      properties:
+        zakatYear:
+          type: string
+          description: Islamic year (e.g. "1446")
+        inputs:
+          $ref: "#/components/schemas/ZakatInput"
+        result:
+          $ref: "#/components/schemas/ZakatResult"
+        notes:
+          type: string
+      required:
+        - inputs
+        - result
+
+    ZakatRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+        zakatYear:
+          type: string
+        inputs:
+          $ref: "#/components/schemas/ZakatInput"
+        result:
+          $ref: "#/components/schemas/ZakatResult"
+        notes:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - inputs
+        - result
+        - createdAt
+
+    HalalProduct:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        nameAr:
+          type: string
+        type:
+          type: string
+          enum: [bank, sukuk, etf, gold, real_estate, other]
+        description:
+          type: string
+        descriptionAr:
+          type: string
+        country:
+          type: string
+        currency:
+          type: string
+        minimumInvestment:
+          type: number
+        expectedReturn:
+          type: string
+        shariahCertified:
+          type: boolean
+        certifyingBody:
+          type: string
+        link:
+          type: string
+        isActive:
+          type: boolean
+      required:
+        - id
+        - name
+        - nameAr
+        - type
+        - description
+        - descriptionAr
+        - country
+        - shariahCertified
+        - isActive

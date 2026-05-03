@@ -1,0 +1,97 @@
+import { Router, type IRouter } from "express";
+import { eq } from "drizzle-orm";
+import { db, investmentsTable } from "@workspace/db";
+import {
+  CreateInvestmentBody,
+  UpdateInvestmentBody,
+  UpdateInvestmentParams,
+  DeleteInvestmentParams,
+} from "@workspace/api-zod";
+
+const router: IRouter = Router();
+
+function mapInvestment(inv: typeof investmentsTable.$inferSelect) {
+  const qty = parseFloat(inv.quantity);
+  const purchase = parseFloat(inv.purchasePrice);
+  const current = parseFloat(inv.currentPrice);
+  const totalValue = qty * current;
+  const gainLoss = (current - purchase) * qty;
+  const gainLossPercent = purchase > 0 ? ((current - purchase) / purchase) * 100 : 0;
+  return {
+    ...inv,
+    quantity: qty,
+    purchasePrice: purchase,
+    currentPrice: current,
+    totalValue,
+    gainLoss,
+    gainLossPercent,
+  };
+}
+
+router.get("/investments", async (_req, res): Promise<void> => {
+  const investments = await db.select().from(investmentsTable).orderBy(investmentsTable.createdAt);
+  res.json(investments.map(mapInvestment));
+});
+
+router.post("/investments", async (req, res): Promise<void> => {
+  const parsed = CreateInvestmentBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const data = parsed.data;
+  const [inv] = await db.insert(investmentsTable).values({
+    name: data.name,
+    nameAr: data.nameAr ?? "",
+    type: data.type,
+    quantity: String(data.quantity),
+    purchasePrice: String(data.purchasePrice),
+    currentPrice: String(data.currentPrice),
+    currency: data.currency ?? "SAR",
+    institution: data.institution,
+    notes: data.notes,
+  }).returning();
+  res.status(201).json(mapInvestment(inv));
+});
+
+router.put("/investments/:id", async (req, res): Promise<void> => {
+  const params = UpdateInvestmentParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const parsed = UpdateInvestmentBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const data = parsed.data;
+  const [inv] = await db.update(investmentsTable).set({
+    name: data.name,
+    nameAr: data.nameAr ?? "",
+    type: data.type,
+    quantity: String(data.quantity),
+    purchasePrice: String(data.purchasePrice),
+    currentPrice: String(data.currentPrice),
+    currency: data.currency ?? "SAR",
+    institution: data.institution,
+    notes: data.notes,
+  }).where(eq(investmentsTable.id, params.data.id)).returning();
+  if (!inv) {
+    res.status(404).json({ error: "Investment not found" });
+    return;
+  }
+  res.json(mapInvestment(inv));
+});
+
+router.delete("/investments/:id", async (req, res): Promise<void> => {
+  const params = DeleteInvestmentParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  await db.delete(investmentsTable).where(eq(investmentsTable.id, params.data.id));
+  res.sendStatus(204);
+});
+
+export default router;
