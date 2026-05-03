@@ -84,7 +84,7 @@ export default function Accounts() {
     form.reset({
       name: account.name,
       nameAr: account.nameAr,
-      type: account.type as any,
+      type: account.type as "cash" | "savings" | "current" | "investment",
       balance: account.balance,
       currency: account.currency,
       institution: account.institution || ""

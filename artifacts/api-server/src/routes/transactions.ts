@@ -62,7 +62,7 @@ router.post("/transactions", async (req, res): Promise<void> => {
     amount: String(data.amount),
     description: data.description,
     descriptionAr: data.descriptionAr,
-    date: data.date,
+    date: data.date instanceof Date ? data.date.toISOString().split("T")[0] : data.date,
   }).returning();
 
   const [account] = await db.select().from(accountsTable).where(eq(accountsTable.id, tx.accountId));
@@ -126,7 +126,7 @@ router.put("/transactions/:id", async (req, res): Promise<void> => {
     amount: String(data.amount),
     description: data.description,
     descriptionAr: data.descriptionAr,
-    date: data.date,
+    date: data.date instanceof Date ? data.date.toISOString().split("T")[0] : data.date,
   }).where(eq(transactionsTable.id, params.data.id)).returning();
 
   if (!tx) {

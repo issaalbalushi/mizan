@@ -6,6 +6,7 @@ import {
   useSaveZakatRecord,
   getGetZakatRecordsQueryKey,
 } from "@workspace/api-client-react";
+import type { ZakatResult, ZakatRecord } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,7 +48,7 @@ export default function Zakat() {
   const { toast } = useToast();
 
   const [inputs, setInputs] = useState<ZakatInputs>(defaultInputs);
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<ZakatResult | null>(null);
 
   const { data: records, isLoading: recordsLoading } = useGetZakatRecords({
     query: { queryKey: getGetZakatRecordsQueryKey() },
@@ -261,7 +262,7 @@ export default function Zakat() {
           ) : records && records.length > 0 ? (
             <div className="space-y-3">
               <h2 className="text-xl font-serif font-bold">{isRtl ? "السجل" : "History"}</h2>
-              {records.map((record: any) => (
+              {records.map((record: ZakatRecord) => (
                 <Card key={record.id} className="border-border/50">
                   <CardContent className="pt-4 pb-4">
                     <div className="flex items-center justify-between">

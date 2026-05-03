@@ -3,7 +3,7 @@ import cors from "cors";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
-import { seedSampleData } from "./routes/seed";
+import { seedSampleData, seedReferenceData } from "./routes/seed";
 
 const app: Express = express();
 
@@ -32,6 +32,8 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use("/api", router);
 
-seedSampleData().catch((err) => logger.error({ err }, "Seed failed"));
+seedReferenceData()
+  .then(() => seedSampleData())
+  .catch((err) => logger.error({ err }, "Seed failed"));
 
 export default app;

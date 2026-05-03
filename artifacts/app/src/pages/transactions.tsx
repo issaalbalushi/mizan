@@ -46,9 +46,10 @@ export default function Transactions() {
 
   const [typeFilter, setTypeFilter] = useState<string>("all");
   
+  const txType = typeFilter !== "all" ? (typeFilter as "income" | "expense") : undefined;
   const { data: transactions, isLoading } = useGetTransactions(
-    typeFilter !== "all" ? { type: typeFilter as any } : undefined, 
-    { query: { queryKey: getGetTransactionsQueryKey(typeFilter !== "all" ? { type: typeFilter as any } : undefined) } }
+    txType ? { type: txType } : undefined,
+    { query: { queryKey: getGetTransactionsQueryKey(txType ? { type: txType } : undefined) } }
   );
   
   const { data: accounts } = useGetAccounts({ query: { queryKey: getGetAccountsQueryKey() } });
