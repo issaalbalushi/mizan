@@ -14,7 +14,9 @@ const CATEGORIES = [
   { id: 9, name: "Personal Development", nameAr: "التطوير الشخصي", color: "#26DE81", icon: "trending-up" },
   { id: 10, name: "Entertainment (Halal)", nameAr: "الترفيه الحلال", color: "#2BCBBA", icon: "smile" },
   { id: 11, name: "Income", nameAr: "الدخل", color: "#1DD1A1", icon: "wallet" },
-  { id: 12, name: "Other", nameAr: "أخرى", color: "#A4B0BE", icon: "more-horizontal" },
+  { id: 12, name: "Business", nameAr: "الأعمال التجارية", color: "#EB3B5A", icon: "briefcase" },
+  { id: 13, name: "Savings", nameAr: "المدخرات", color: "#8854D0", icon: "piggy-bank" },
+  { id: 14, name: "Other", nameAr: "أخرى", color: "#A4B0BE", icon: "more-horizontal" },
 ];
 
 const HALAL_PRODUCTS: InsertHalalProduct[] = [

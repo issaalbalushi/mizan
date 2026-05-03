@@ -125,8 +125,8 @@ export default function Zakat() {
         <Info className="w-5 h-5 text-secondary shrink-0 mt-0.5" />
         <p className="text-sm text-foreground/80">
           {isRtl
-            ? "يُحتسب النصاب هنا وفق معيار الفضة (595 جراماً ≈ 1,487 ريال سعودي)، وهو الأكثر شيوعاً عند الفقهاء المعاصرين لزكاة المال. ويبلغ معدل الزكاة 2.5% من الثروة الصافية الخاضعة للزكاة بعد مرور الحول."
-            : "Nisab is calculated using the silver standard (595g ≈ SAR 1,487), the most widely applied by contemporary scholars for monetary assets. Zakat rate is 2.5% of net zakatable wealth held for one lunar year (hawl)."}
+            ? "يُحتسب النصاب هنا وفق معيار الذهب (85 جراماً ≈ 21,925 ريال سعودي)، وهو المعيار المعتمد لدى أغلب المؤسسات المالية الإسلامية المعاصرة. ويبلغ معدل الزكاة 2.5% من الثروة الصافية الخاضعة للزكاة بعد مرور الحول."
+            : "Nisab is calculated using the gold standard (85g ≈ SAR 21,925), adopted by most contemporary Islamic finance institutions. Zakat rate is 2.5% of net zakatable wealth held for one lunar year (hawl)."}
         </p>
       </div>
 
@@ -222,7 +222,7 @@ export default function Zakat() {
                     <span className="font-bold text-primary">{fmt(result.netZakatableWealth)}</span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">{isRtl ? "نصاب الفضة" : "Silver Nisab"}</span>
+                    <span className="text-muted-foreground">{isRtl ? "نصاب الذهب" : "Gold Nisab"}</span>
                     <span>{fmt(result.nisabThreshold)}</span>
                   </div>
                   <div className="flex justify-between text-sm">
